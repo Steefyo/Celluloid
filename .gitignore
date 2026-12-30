@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+# Built APKs and signing keys never belong in the repository
+dist/
+*.apk
+*.jks
+*.keystore
+keystore.properties

@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:rotation="-20" android:pivotX="54" android:pivotY="54">
+        <path android:strokeColor="#4A4242" android:strokeWidth="1.4" android:fillColor="#00000000"
+            android:pathData="M10,54a44,13 0 1,0 88,0a44,13 0 1,0 -88,0z" />
+    </group>
+    <!-- Film frame -->
+    <path android:fillColor="#ECE6DC" android:pathData="M36,30h36v48h-36z" />
+    <path android:fillColor="#0B0A0A" android:pathData="M43,36h22v36h-22z" />
+    <path android:fillColor="#0B0A0A" android:pathData="M38,33h3v3h-3z M38,40h3v3h-3z M38,47h3v3h-3z M38,54h3v3h-3z M38,61h3v3h-3z M38,68h3v3h-3z M38,75h3v3h-3z" />
+    <path android:fillColor="#0B0A0A" android:pathData="M67,33h3v3h-3z M67,40h3v3h-3z M67,47h3v3h-3z M67,54h3v3h-3z M67,61h3v3h-3z M67,68h3v3h-3z M67,75h3v3h-3z" />
+    <!-- Down arrow in the frame -->
+    <path android:strokeColor="#ECE6DC" android:strokeWidth="2" android:strokeLineCap="square" android:pathData="M54,44v16M48,54l6,6l6,-6" android:fillColor="#00000000" />
+    <group android:rotation="14" android:pivotX="54" android:pivotY="54">
+        <path android:strokeColor="#FF4D64" android:strokeWidth="1.8" android:fillColor="#00000000"
+            android:pathData="M16,54a38,23 0 1,0 76,0a38,23 0 1,0 -76,0z"
+            android:trimPathStart="0.08" android:trimPathEnd="0.72" />
+    </group>
+    <path android:fillColor="#FF4D64" android:pathData="M72.5,36.5a3.5,3.5 0 1,0 0.01,0z" />
+</vector>
