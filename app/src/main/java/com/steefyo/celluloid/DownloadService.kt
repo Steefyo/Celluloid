@@ -130,8 +130,18 @@ class DownloadService : Service() {
         private const val FOREGROUND_ID = 1
 
         /** Adds a link, or a file already copied into our cache, to the library and starts the service. */
-        fun enqueue(context: Context, url: String? = null, file: java.io.File? = null, title: String = "", mime: String? = null): Item {
-            val item = Item(url = url ?: "", file = file?.absolutePath, source = if (url != null) Links.host(url) else "SHARED FILE", title = title, mime = mime)
+        fun enqueue(context: Context, url: String? = null, file: java.io.File? = null, title: String = "", mime: String? = null, source: String? = null, gif: Boolean = false): Item {
+            val item = Item(url = url ?: "", file = file?.absolutePath, source = source ?: if (url != null) Links.host(url) else "SHARED FILE", title = title, mime = mime,
+                detail = if (gif) "gif" else "")
+            Store.add(item)
+            ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java).putExtra(ID, item.id))
+            return item
+        }
+
+        /** A GIF or a smaller copy made from a saved item. [param] is the GIF width or the new height in pixels. */
+        fun convert(context: Context, from: Item, op: String, param: Int): Item {
+            val suffix = if (op == "gif") "GIF" else "${param}p"
+            val item = Item(url = from.url, source = from.source, title = "${from.title} · $suffix", op = op, param = param, from = from.uri, mime = from.mime)
             Store.add(item)
             ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java).putExtra(ID, item.id))
             return item

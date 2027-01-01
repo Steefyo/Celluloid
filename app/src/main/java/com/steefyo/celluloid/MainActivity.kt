@@ -32,6 +32,7 @@ enum class Screen { Library, Settings }
 
 class MainActivity : ComponentActivity() {
     private var screen by mutableStateOf(Screen.Library)
+    private var logins by mutableStateOf(emptyMap<Cookies.Site, Boolean>())
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,12 +51,22 @@ class MainActivity : ComponentActivity() {
                 when (screen) {
                     Screen.Library -> LibraryScreen(items, engine, onSettings = { screen = Screen.Settings }, onSave = ::save,
                         onOpen = ::open, onShare = ::share, onDelete = ::delete, onRetry = { DownloadService.retry(this@MainActivity, it) },
-                        onCancel = { DownloadService.cancel(this@MainActivity, it.id) }, onCopy = ::copy)
-                    Screen.Settings -> SettingsScreen(settings, engine, onBack = { screen = Screen.Library }, onUpdate = ::updateEngine)
+                        onCancel = { DownloadService.cancel(this@MainActivity, it.id) }, onCopy = ::copy,
+                        onConvert = { item, op, param -> DownloadService.convert(this@MainActivity, item, op, param) })
+                    Screen.Settings -> SettingsScreen(settings, engine, logins, onBack = { screen = Screen.Library }, onUpdate = ::updateEngine,
+                        onLogin = { startActivity(Intent(this@MainActivity, LoginActivity::class.java).putExtra(LoginActivity.SITE, it.name)) },
+                        onLogout = { Cookies.signOut(this@MainActivity, it); refreshLogins() })
                 }
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        refreshLogins()
+    }
+
+    private fun refreshLogins() { logins = Cookies.Site.entries.associateWith { Cookies.signedIn(it) } }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

@@ -28,6 +28,10 @@ class CelluloidApp : Application(), ImageLoaderFactory {
                 YoutubeDL.getInstance().init(this@CelluloidApp)
                 FFmpeg.getInstance().init(this@CelluloidApp)
                 Engine.ready(YoutubeDL.getInstance().version(this@CelluloidApp) ?: "bundled")
+                // Sites change their pages every few weeks; the copy in the APK is already months old on day one.
+                if (Prefs.now.autoUpdate && System.currentTimeMillis() - Prefs.lastUpdate > 24 * 3600_000L) {
+                    Log.i(TAG, "yt-dlp: " + Engine.update(this@CelluloidApp))
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "yt-dlp failed to start", e)
                 Engine.failed(e.message ?: "yt-dlp failed to start")

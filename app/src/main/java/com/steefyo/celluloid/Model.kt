@@ -29,6 +29,10 @@ data class Item(
     val bytes: Long = 0,
     val duration: Int = 0,
     val added: Long = System.currentTimeMillis(),
+    /** What to do: "save" a link or file, or make a "gif" or "resize" from the saved file at [from]. */
+    val op: String = "save",
+    val param: Int = 0,
+    val from: String? = null,
 ) {
     val active get() = status != Status.Done && status != Status.Failed
     val isGif get() = mime == "image/gif"
@@ -66,6 +70,7 @@ object Store {
         put("id", i.id); put("url", i.url); put("file", i.file); put("source", i.source); put("title", i.title)
         put("status", i.status.name); put("detail", i.detail); put("uri", i.uri); put("mime", i.mime)
         put("bytes", i.bytes); put("duration", i.duration); put("added", i.added)
+        put("op", i.op); put("param", i.param); put("from", i.from)
     }
 
     private fun read(o: JSONObject) = Item(
@@ -74,6 +79,7 @@ object Store {
         status = runCatching { Status.valueOf(o.optString("status")) }.getOrDefault(Status.Failed),
         detail = o.optString("detail"), uri = o.optString("uri").ifEmpty { null }, mime = o.optString("mime").ifEmpty { null },
         bytes = o.optLong("bytes"), duration = o.optInt("duration"), added = o.optLong("added"),
+        op = o.optString("op").ifEmpty { "save" }, param = o.optInt("param"), from = o.optString("from").ifEmpty { null },
     )
 }
 
@@ -83,6 +89,10 @@ data class Settings(
     /** 0 is best available; otherwise the tallest picture to accept, in pixels. */
     val maxHeight: Int = 0,
     val grain: Boolean = true,
+    /** Posts that are GIFs on X or Reddit arrive as silent mp4; make real .gif files of them. */
+    val gifAsGif: Boolean = true,
+    val gifWidth: Int = 480,
+    val autoUpdate: Boolean = true,
 )
 
 object Prefs {
@@ -93,13 +103,18 @@ object Prefs {
 
     fun init(context: Context) {
         sp = context.getSharedPreferences("celluloid", Context.MODE_PRIVATE)
-        _settings.value = Settings(sp.getBoolean("askFirst", false), sp.getInt("maxHeight", 0), sp.getBoolean("grain", true))
+        _settings.value = Settings(sp.getBoolean("askFirst", false), sp.getInt("maxHeight", 0), sp.getBoolean("grain", true),
+            sp.getBoolean("gifAsGif", true), sp.getInt("gifWidth", 480), sp.getBoolean("autoUpdate", true))
     }
+    var lastUpdate: Long
+        get() = sp.getLong("lastUpdate", 0L)
+        set(v) = sp.edit().putLong("lastUpdate", v).apply()
 
     fun set(fn: (Settings) -> Settings) {
         val s = fn(_settings.value)
         _settings.value = s
-        sp.edit().putBoolean("askFirst", s.askFirst).putInt("maxHeight", s.maxHeight).putBoolean("grain", s.grain).apply()
+        sp.edit().putBoolean("askFirst", s.askFirst).putInt("maxHeight", s.maxHeight).putBoolean("grain", s.grain)
+            .putBoolean("gifAsGif", s.gifAsGif).putInt("gifWidth", s.gifWidth).putBoolean("autoUpdate", s.autoUpdate).apply()
     }
 }
 
@@ -118,6 +133,7 @@ object Engine {
         return try {
             val status = YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
             val version = YoutubeDL.getInstance().version(context) ?: ""
+            Prefs.lastUpdate = System.currentTimeMillis()
             _state.update { it.copy(version = version, updating = false, ready = true, error = null) }
             if (status == YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE) "yt-dlp is already up to date" else "yt-dlp updated to $version"
         } catch (e: Exception) {

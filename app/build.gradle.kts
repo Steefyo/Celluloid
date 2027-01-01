@@ -11,8 +11,8 @@ android {
         applicationId = "com.steefyo.celluloid"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         // yt-dlp ships a Python runtime per ABI; phones are one of these two.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -63,4 +63,6 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 
     testImplementation("junit:junit:4.13.2")
+    // The real org.json, in place of the empty stubs of android.jar, for the parser tests.
+    testImplementation("org.json:json:20240303")
 }

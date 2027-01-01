@@ -55,6 +55,7 @@ import coil.compose.AsyncImage
 fun LibraryScreen(
     items: List<Item>, engine: Engine.State, onSettings: () -> Unit, onSave: (String) -> Unit,
     onOpen: (Item) -> Unit, onShare: (Item) -> Unit, onDelete: (Item) -> Unit, onRetry: (Item) -> Unit, onCancel: (Item) -> Unit, onCopy: (Item) -> Unit,
+    onConvert: (Item, String, Int) -> Unit,
 ) {
     var chosen by remember { mutableStateOf<Item?>(null) }
     val active = items.filter { it.active }
@@ -92,7 +93,8 @@ fun LibraryScreen(
             if (live == null) chosen = null
             else ItemSheet(live, onDismiss = { chosen = null },
                 onOpen = { onOpen(live); chosen = null }, onShare = { onShare(live); chosen = null },
-                onDelete = { onDelete(live); chosen = null }, onRetry = { onRetry(live); chosen = null }, onCopy = { onCopy(live) })
+                onDelete = { onDelete(live); chosen = null }, onRetry = { onRetry(live); chosen = null }, onCopy = { onCopy(live) },
+                onConvert = { op, param -> onConvert(live, op, param); chosen = null })
         }
     }
 }
@@ -135,7 +137,7 @@ private fun ActiveRow(item: Item, onCancel: () -> Unit) {
     Column(Modifier.fillMaxWidth().border(1.dp, Hairline).padding(14.dp), Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                Label(item.source, color = Accent)
+                Label(item.source + if (item.op != "save") " · ${if (item.op == "gif") "GIF" else "RESIZE"}" else "", color = Accent)
                 Body(item.title.ifBlank { item.url.ifBlank { "Shared file" } }, maxLines = 2)
             }
             WGap(12.dp)
@@ -172,7 +174,7 @@ private fun Empty() {
         Canvas(Modifier.size(160.dp, 96.dp)) { reelArt(Accent) }
         Display("EMPTY", 64, Modifier.padding(top = 20.dp))
         Small("Share a video or GIF from any app to Celluloid, or paste a link above.", Modifier.padding(top = 10.dp, start = 24.dp, end = 24.dp))
-        Label("Works with X · Reddit · YouTube · TikTok · Instagram · and plain MP4/GIF links", Modifier.padding(top = 18.dp))
+        Label("X · Reddit · YouTube · TikTok · Instagram · plain MP4/GIF links", Modifier.padding(top = 18.dp))
     }
 }
 
@@ -190,8 +192,12 @@ fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ItemSheet(item: Item, onDismiss: () -> Unit, onOpen: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit, onRetry: () -> Unit, onCopy: () -> Unit) {
+private fun ItemSheet(
+    item: Item, onDismiss: () -> Unit, onOpen: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit, onRetry: () -> Unit, onCopy: () -> Unit,
+    onConvert: (String, Int) -> Unit,
+) {
     var sure by remember { mutableStateOf(false) }
+    var resizing by remember { mutableStateOf(false) }
     Sheet(onDismiss) {
         Corners(item.source, if (item.status == Status.Failed) "Failed" else Format.day(item.added), rightColor = if (item.status == Status.Failed) Accent else Muted)
         Display(if (item.status == Status.Failed) "NOT SAVED" else "SAVED", 40, Modifier.padding(top = 6.dp))
@@ -205,6 +211,16 @@ private fun ItemSheet(item: Item, onDismiss: () -> Unit, onOpen: () -> Unit, onS
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                 Press("Open", Modifier.weight(1f), Look.Fill, onClick = onOpen)
                 Press("Share", Modifier.weight(1f), Look.Outline, onClick = onShare)
+            }
+        }
+        if (item.status == Status.Done && item.uri != null) {
+            Gap(8.dp)
+            if (resizing) {
+                Label("Picture height", Modifier.padding(bottom = 6.dp))
+                Segments(listOf(1080 to "1080p", 720 to "720p", 480 to "480p", 360 to "360p"), -1) { h -> onConvert("resize", h) }
+            } else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                if (!item.isGif) Press("Make GIF", Modifier.weight(1f), onClick = { onConvert("gif", 0) })
+                if (!item.isGif) Press("Resize", Modifier.weight(1f), onClick = { resizing = true })
             }
         }
         Gap(8.dp)
@@ -244,7 +260,10 @@ fun ShareSheet(source: String, what: String, phase: ShareActivity.Phase, onStart
 // ----------------------------------------------------------------------------------------------- Settings
 
 @Composable
-fun SettingsScreen(settings: Settings, engine: Engine.State, onBack: () -> Unit, onUpdate: () -> Unit) {
+fun SettingsScreen(
+    settings: Settings, engine: Engine.State, logins: Map<Cookies.Site, Boolean>, onBack: () -> Unit, onUpdate: () -> Unit,
+    onLogin: (Cookies.Site) -> Unit, onLogout: (Cookies.Site) -> Unit,
+) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, 32.dp)) {
         Row(Modifier.fillMaxWidth().height(56.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             IconPress("Back", Modifier.offset(x = (-10).dp), onClick = onBack) { iconBack(it) }
@@ -263,6 +282,26 @@ fun SettingsScreen(settings: Settings, engine: Engine.State, onBack: () -> Unit,
         Gap(8.dp)
         Segments(listOf(0 to "Best", 1080 to "1080p", 720 to "720p", 480 to "480p"), settings.maxHeight) { v -> Prefs.set { it.copy(maxHeight = v) } }
         Small("Only for sites that offer a choice. Plain file links are saved as they are.", Modifier.padding(top = 8.dp))
+        Gap(18.dp)
+        SettingRow("GIF posts as real .gif files") { Toggle(settings.gifAsGif, "GIF posts as real .gif files") { v -> Prefs.set { it.copy(gifAsGif = v) } } }
+        Small("X and Reddit serve GIFs as silent mp4 video. On: Celluloid makes a .gif of them. Off: the mp4 is kept.", Modifier.padding(top = 8.dp))
+        Gap(18.dp)
+        Body("GIF width", bold = true)
+        Gap(8.dp)
+        Segments(listOf(320 to "320", 480 to "480", 640 to "640", 800 to "800"), settings.gifWidth) { v -> Prefs.set { it.copy(gifWidth = v) } }
+        Small("Pixels across, at 15 frames a second. Wider means a far larger file.", Modifier.padding(top = 8.dp))
+        Gap(24.dp)
+
+        Label("— Sign-ins")
+        Gap(6.dp)
+        for (site in Cookies.Site.entries) {
+            val on = logins[site] == true
+            SettingRow(site.label, onClick = { onLogin(site) }) {
+                Meta(if (on) "Signed in ›" else "Sign in ›", color = if (on) Accent else Muted)
+            }
+            if (on) { Gap(8.dp); Press("Sign out of ${site.label}", Modifier.fillMaxWidth(), Look.Warn, height = 36.dp, onClick = { onLogout(site) }); Gap(8.dp) }
+        }
+        Small("Reddit asks visitors outside the US to sign in, and X hides some posts from visitors. Signing in here, in a page inside the app, lets Celluloid read those posts as you. The sign-in stays on this phone.", Modifier.padding(top = 8.dp))
         Gap(24.dp)
 
         Label("— Site downloader")
@@ -273,6 +312,8 @@ fun SettingsScreen(settings: Settings, engine: Engine.State, onBack: () -> Unit,
         Small("Reads X, Reddit, YouTube, TikTok, Instagram and some 1,800 other sites. Sites change often; update when one stops working.", Modifier.padding(top = 8.dp))
         Gap(10.dp)
         Press(if (engine.updating) "Updating…" else "Update yt-dlp", Modifier.fillMaxWidth(), Look.Outline, enabled = !engine.updating && engine.error == null, onClick = onUpdate)
+        Gap(10.dp)
+        SettingRow("Update by itself, once a day") { Toggle(settings.autoUpdate, "Update by itself") { v -> Prefs.set { it.copy(autoUpdate = v) } } }
         Gap(24.dp)
 
         Label("— Appearance")
